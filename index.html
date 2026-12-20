@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolled Legends — Generatore casuale di personaggi per la 5ª edizione</title>
+<meta name="claude:search" content="Random character generator for 5th edition fantasy role-playing games. Pick a level from 1 to 20 and optionally race, class and background, then roll a complete, editable three-page character sheet with abilities, skills, attacks, features and spells. Parchment-style sheet, available in six languages.">
+<meta name="description" content="Crea in un clic un personaggio casuale e giocabile per la 5ª edizione: scheda completa dal livello 1 al 20, incantesimi, storia e ritratto generati con l'AI.">
+<link rel="canonical" href="https://theethereus.com/">
+<link rel="alternate" hreflang="it" href="https://theethereus.com/?lang=it">
+<link rel="alternate" hreflang="en" href="https://theethereus.com/?lang=en">
+<link rel="alternate" hreflang="fr" href="https://theethereus.com/?lang=fr">
+<link rel="alternate" hreflang="es" href="https://theethereus.com/?lang=es">
+<link rel="alternate" hreflang="de" href="https://theethereus.com/?lang=de">
+<link rel="alternate" hreflang="pt" href="https://theethereus.com/?lang=pt">
+<link rel="alternate" hreflang="x-default" href="https://theethereus.com/">
+<meta property="og:title" content="Rolled Legends — 5e random character generator">
+<meta property="og:description" content="Random, playable 5th edition characters from level 1 to 20, with AI backstory and portrait.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 94,28 94,72 50,96 6,72 6,28' fill='%237a2e1f'/%3E%3Ctext x='50' y='64' font-size='42' text-anchor='middle' fill='%23f3e6c4' font-family='Georgia'%3E20%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Rolled Legends","applicationCategory":"GameApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0"},"description":"Random 5th edition character generator with AI backstory and portrait."}</script>
+</head>
+<body>
+<header class="top no-print">
+  <div class="brand"><span class="d20">⬢</span><div><h1 id="site-name">Rolled Legends</h1><p id="tagline"></p></div></div>
+  <select id="lang" aria-label="Language"></select>
+</header>
+
+<div class="ad-slot no-print" data-slot="top"></div>
+
+<main>
+  <div class="layout">
+    <div class="maincol">
+      <section id="controls" class="controls no-print"></section>
+      <div id="actions" class="actions no-print"></div>
+      <nav id="tabs" class="tabs no-print"></nav>
+      <p id="busy" class="busy no-print" aria-live="polite"></p>
+      <div id="sheet" class="sheet"></div>
+      <div class="ad-slot no-print" data-slot="bottom"></div>
+      <section class="info no-print">
+        <h2 id="how-title"></h2><p id="how"></p>
+        <h2 id="faq-title"></h2><div id="faq"></div>
+      </section>
+    </div>
+    <aside class="side no-print"><div class="ad-slot sticky" data-slot="side"></div></aside>
+  </div>
+</main>
+
+<footer class="no-print">
+  <p><a id="f-credits" href="credits.html"></a> · <a id="f-privacy" href="privacy.html"></a></p>
+  <p id="f-legal"></p>
+  <p class="cc">This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at <a href="https://dnd.wizards.com/resources/systems-reference-document">https://dnd.wizards.com/resources/systems-reference-document</a>. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
+</footer>
+
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
