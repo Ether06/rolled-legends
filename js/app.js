@@ -413,7 +413,7 @@ async function shareChar() {
 }
 
 // ---------- ads ----------
-let adsScript = false;
+let adsScript = !!document.querySelector('script[src*="adsbygoogle.js"]');
 function mountAds() {
   document.querySelectorAll('.ad-slot').forEach(el => {
     if (el.dataset.done === lang()) return;
@@ -423,7 +423,8 @@ function mountAds() {
       if (!adsScript) { const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous'; s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${CONFIG.ADSENSE_CLIENT}`; document.head.appendChild(s); adsScript = true; }
       el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${CONFIG.ADSENSE_CLIENT}" data-ad-slot="${slot}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch { /* blocked */ }
-    } else el.innerHTML = `<span>${t('ad')}</span>`;
+    } else if (CONFIG.ADSENSE_CLIENT) { el.style.display = 'none'; } // Auto ads place themselves until slot ids are set
+    else el.innerHTML = `<span>${t('ad')}</span>`;
   });
 }
 

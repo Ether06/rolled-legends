@@ -8,6 +8,6 @@ export const CONFIG = {
   POLLINATIONS_REFERRER: 'theethereus', // name of your site for Pollinations
   AI_DAILY_LIMIT: 5, // AI generations per visitor per day
   // Google AdSense: put your publisher id (ca-pub-...) and slot ids. Empty = grey placeholders.
-  ADSENSE_CLIENT: '',
+  ADSENSE_CLIENT: 'ca-pub-6695179470716723',
   ADSENSE_SLOTS: { top: '', side: '', middle: '', bottom: '' },
 };
