@@ -33,7 +33,7 @@ async function viaPollinationsGet(system, user) {
   return await r.text();
 }
 export async function aiText(system, user) {
-  for (const f of [viaEndpoint, viaPollinationsPost, viaPollinationsGet]) {
+  for (const f of [viaEndpoint]) {
     try { const t = await f(system, user); if (t && t.trim()) return t; } catch (e) { console.warn('[ai]', f.name, e.message); }
   }
   return null;

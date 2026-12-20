@@ -128,7 +128,7 @@ async function runAI(newPortrait) {
     for (const k of ['age', 'height', 'weight', 'eyes', 'skin', 'hair', 'appearance', 'ideal', 'bond', 'flaw', 'backstory', 'allies', 'symbol', 'treasure']) if (res[k]) T[k] = String(res[k]);
     if (Array.isArray(res.traits)) T.traits = res.traits.join('\n'); else if (res.traits) T.traits = String(res.traits);
     if (res.name && String(res.name).length < 40) ch.name = String(res.name);
-    if (res.portrait_prompt) ch.portraitPrompt = String(res.portrait_prompt).slice(0, 400);
+    if (res.portrait_prompt) ch.portraitPrompt = `${RACE_LOOK[ch.race]}, ${String(res.portrait_prompt).slice(0, 400)}`;
     if (newPortrait) ch.portraitOn = true;
   } else toast(t('aiFailed'));
   ch.portraitOn = true;
@@ -270,7 +270,7 @@ function render() {
     </div>
   </section>`;
 
-  const portrait = ch.portraitOn && !SANDBOX ? `<img id="portrait" alt="${esc(ch.name)}" src="${esc(portraitUrl(ch.portraitPrompt || defaultPortraitPrompt(), ch.portraitSeed))}" loading="lazy">` : crestSVG();
+  const portrait = ch.portraitOn && !SANDBOX ? `<img id="portrait" alt="${esc(ch.name)}" src="${esc(portraitUrl(ch.portraitPrompt || defaultPortraitPrompt(), ch.portraitSeed))}">` : crestSVG();
   const page2 = `
   <section class="page" id="p2">
     <header class="sh-head">
@@ -302,8 +302,20 @@ function atkNotes() {
   if (dv.spell && !dv.spell.racialOnly) out.push(`${t('spellDC')} ${dv.spell.dc} · ${t('spellAtk')} ${sgn(dv.spell.atk)}`);
   return out.join('\n');
 }
+const RACE_LOOK = {
+  dwarf: 'stocky short dwarf with a thick braided beard', elf: 'slender high elf with long pointed ears', halfling: 'small cheerful halfling, child-sized adult',
+  human: 'human', dragonborn: 'dragonborn, humanoid dragon with a reptilian dragon head, scales and no hair', gnome: 'tiny gnome with a big nose and bright curious eyes',
+  'half-elf': 'half-elf with slightly pointed ears', 'half-orc': 'half-orc with grey-green skin and small tusks', tiefling: 'tiefling with curved horns, a tail and solid-coloured eyes',
+};
+const CLASS_LOOK = {
+  barbarian: 'barbarian with furs and a greataxe', bard: 'bard with a lute and colourful clothes', cleric: 'cleric in armour with a holy symbol', druid: 'druid with leaves, wooden staff and nature motifs',
+  fighter: 'armoured fighter with sword and shield', monk: 'monk in simple robes, martial arts stance', paladin: 'paladin in shining plate armour', ranger: 'ranger with longbow and hooded cloak',
+  rogue: 'rogue in dark leather armour with daggers', sorcerer: 'sorcerer with crackling magic in the hands', warlock: 'warlock with eerie eldritch energy and dark robes', wizard: 'wizard with robes, wand and spellbook',
+};
 function defaultPortraitPrompt() {
-  return `${ch.gender === 'm' ? 'male' : 'female'} ${EN('r-' + ch.race).toLowerCase()} ${EN('c-' + ch.cls).toLowerCase()}, ${EN('colorsHair')[ch.body.hair]} hair, ${EN('colorsEyes')[ch.body.eyes]} eyes, adventurer gear`;
+  const scales = ch.race === 'dragonborn' && ch.dragon ? `, ${EN('dc-' + ch.dragon)} scales` : '';
+  const hair = ch.race === 'dragonborn' ? '' : `, ${EN('colorsHair')[ch.body.hair]} hair`;
+  return `${ch.gender === 'm' ? 'male' : 'female'} ${RACE_LOOK[ch.race]}${scales}, ${CLASS_LOOK[ch.cls]}${hair}, ${EN('colorsEyes')[ch.body.eyes]} eyes`;
 }
 function crestSVG() {
   const ini = esc((ch.name || '?').trim().charAt(0).toUpperCase());
