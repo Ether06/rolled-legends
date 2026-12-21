@@ -218,7 +218,7 @@ function atkRows() {
   while (rows.length < 5) rows.push(['', '', '']);
   return rows.map((r, i) => `<div class="atk">${inp(`atk.${i}.n`, val(`atk.${i}.n`, r[0]))}${inp(`atk.${i}.b`, val(`atk.${i}.b`, r[1]), 'c')}${inp(`atk.${i}.d`, val(`atk.${i}.d`, r[2]))}</div>`).join('');
 }
-function featureItem(f) {
+function featureData(f) {
   let name = '', desc = '', kind = 'feat';
   if (f.k === 'tr') { name = nTrait(f.id); desc = OV.traits[f.id]?.d || D.traits[f.id]?.d; kind = 'trait'; }
   else if (f.k === 'feat') { name = `${nFeatName(f.id)}${f.list && f.id === 'magic-initiate' ? ` (${className(f.list)})` : ''} — ${t(f.src === 'class' || f.src === 'sub' ? 'featClass' : 'featOrigin')}`; desc = D.feats[f.id]?.d; kind = 'featx'; }
@@ -226,8 +226,14 @@ function featureItem(f) {
   else { name = nFeat(f.id); desc = OV.features[f.id]?.d || D.features[f.id]?.d; }
   if ((f.id === 'draconic-ancestry' || f.id === 'elven-lineage' || f.id === 'gnomish-lineage' || f.id === 'giant-ancestry' || f.id === 'fiendish-legacy') && ch.subsp) name += ` — ${fullRace(ch).replace(/^[^(]*\(|\)$/g, '')}`;
   if (f.picks?.length) name += `: ${f.picks.map(nPick).join(', ')}`;
-  const needTr = kind !== 'bg' && !!desc && !(lang() === 'en' || (lang() === 'fr' && OV.features?.[f.id]?.d));
-  return `<details class="feat"><summary>${esc(name)}</summary><p class="desc" data-tr="${kind}:${esc(f.id)}">${esc(cachedTr(kind, f.id) || desc || '')}</p>${needTr && !cachedTr(kind, f.id) ? `<button class="mini tr" data-tr="${kind}:${esc(f.id)}">🌐 ${t('translate')}</button>` : ''}</details>`;
+  const tk = `${kind}:${f.id}`, cached = cachedTr(kind, f.id);
+  const tr = kind !== 'bg' && !!desc && !cached && !(lang() === 'en' || (lang() === 'fr' && OV.features?.[f.id]?.d));
+  return { n: name, d: cached || desc || '', tk, tr };
+}
+const featList = () => ch.edit?.feats || dv.features.map(featureData);
+function featRow(e, i) {
+  return `<div class="ed feat"><div class="erow"><button class="tog" aria-label="+">▸</button><input class="en" data-fe="${i}" value="${esc(e.n)}"><button class="x" data-fdel="${i}" title="${t('remove')}">✕</button></div>
+    <div class="ebody" hidden><textarea class="f ed-d" data-fd="${i}" rows="5">${esc(e.d)}</textarea>${e.tr && e.d ? `<button class="mini tr" data-trf="${i}" data-tk="${esc(e.tk)}">🌐 ${t('translate')}</button>` : ''}</div></div>`;
 }
 function cachedTr(kind, id) { return store.get(`rl.tr.${lang()}.${kind}.${id}`, null); }
 
@@ -281,7 +287,7 @@ function render() {
         <div class="box">${area('text.ideal', ch.text.ideal, '', 2)}<h4>${t('ideals')}</h4></div>
         <div class="box">${area('text.bond', ch.text.bond, '', 2)}<h4>${t('bonds')}</h4></div>
         <div class="box">${area('text.flaw', ch.text.flaw, '', 2)}<h4>${t('flaws')}</h4></div>
-        <div class="box feats">${dv.features.map(featureItem).join('')}<h4>${t('features')}</h4></div>
+        <div class="box feats">${featList().map(featRow).join('')}<button class="mini add no-print" data-fadd>+ ${t('add')}</button><h4>${t('features')}</h4></div>
       </div>
     </div>
   </section>`;
@@ -340,50 +346,105 @@ function crestSVG() {
   return `<svg viewBox="0 0 200 250" class="crest" role="img" aria-label="${esc(ch.name)}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a2e1f"/><stop offset="1" stop-color="#3d150e"/></linearGradient></defs><path d="M100 12 L178 40 V120 C178 175 140 212 100 236 C60 212 22 175 22 120 V40 Z" fill="url(#g)" stroke="#c9a55a" stroke-width="5"/><text x="100" y="150" text-anchor="middle" font-family="Georgia,serif" font-size="96" fill="#f3e6c4">${ini}</text></svg>`;
 }
 
-function spellRow(k, tag, filled) {
-  const S = D.spells[k]; if (!S) return '';
-  const desc = OV.spells[k]?.d || S.d;
-  const meta = `${has('sc-' + S.s) ? t('sc-' + S.s) : S.s} · ${S.ct} · ${S.r} · ${S.du}${S.co ? ' · C' : ''}${S.ri ? ' · R' : ''} · ${S.cp}`;
-  const needTr = !(lang() === 'en' || (lang() === 'fr' && OV.spells[k]?.d));
-  const tr = cachedTr('spell', k);
-  return `<li><i class="${filled ? 'on' : ''}"></i><details><summary>${esc(nSpell(k))}${tag ? ` <em>${esc(tag)}</em>` : ''}</summary><p class="meta">${esc(meta)}</p><p class="desc" data-tr="spell:${k}">${esc(tr || desc)}</p>${needTr && !tr ? `<button class="mini tr" data-tr="spell:${k}">🌐 ${t('translate')}</button>` : ''}</details></li>`;
+const spellMeta = (S) => `${has('sc-' + S.s) ? t('sc-' + S.s) : S.s} · ${S.ct} · ${S.r} · ${S.du}${S.co ? ' · C' : ''}${S.ri ? ' · R' : ''} · ${S.cp}`;
+function spellData(k, tag, filled) {
+  const S = D.spells[k]; if (!S) return null;
+  const cached = cachedTr('spell', k);
+  return { k, n: nSpell(k), d: cached || OV.spells[k]?.d || S.d, m: spellMeta(S), tag: tag || '', p: !!filled, tr: !cached && !(lang() === 'en' || (lang() === 'fr' && OV.spells[k]?.d)) };
+}
+function spellLists() {
+  if (ch.edit?.spells) return ch.edit.spells;
+  const byL = Array.from({ length: 10 }, () => []), S = ch.spells;
+  const prep = ['cleric', 'druid', 'paladin', 'wizard'].includes(ch.cls);
+  const add = (k, tag, filled) => { const x = spellData(k, tag, filled); if (x) byL[D.spells[k].l].push(x); };
+  S.cantrips.forEach(k => add(k, '', true));
+  S.racial.forEach(k => add(k, fullRace(ch), true));
+  const featTag = ch.feats.some(f => f.id === 'magic-initiate') ? nFeatName('magic-initiate') : nInv('pact-of-the-tome');
+  (S.feat || []).forEach(k => add(k, featTag, true));
+  S.always.forEach(k => add(k, t('always'), true));
+  S.known.forEach(k => add(k, '', prep ? S.prepared.includes(k) : true));
+  S.arcanum.forEach(k => add(k, 'Arcanum', true));
+  return byL;
+}
+function spellRow(x, l, i) {
+  const id = `${l}:${i}`;
+  return `<li class="ed"><i class="pt ${x.p ? 'on' : ''}" data-sp="${id}" title="${t('prepared')}"></i><div><div class="erow"><button class="tog" aria-label="+">▸</button><input class="en" list="dl-spells" data-sn="${id}" value="${esc(x.n)}">${x.tag ? `<em>${esc(x.tag)}</em>` : ''}<button class="x" data-sdel="${id}" title="${t('remove')}">✕</button></div>
+    <div class="ebody" hidden>${x.m ? `<p class="meta">${esc(x.m)}</p>` : ''}<textarea class="f ed-d" data-sd="${id}" rows="4">${esc(x.d)}</textarea>${x.tr && x.d ? `<button class="mini tr" data-trs="${id}" data-tk="spell:${esc(x.k || '')}">🌐 ${t('translate')}</button>` : ''}</div></div></li>`;
 }
 function page3(C) {
   const head = (inner) => `<section class="page" id="p3"><header class="sh-head">${inner}</header>`;
-  if (!dv.spell) return head(`<div class="namebox">${inp('spClass', val('spClass', className(ch.cls)), 'big')}<label>${t('spellClass')}</label></div>`) + `<p class="empty">${t('noSpells')}</p></section>`;
-  const S = ch.spells, sp = dv.spell;
-  const prep = ['cleric', 'druid', 'paladin', 'wizard'].includes(ch.cls);
-  const racialTag = fullRace(ch);
-  const byL = Array.from({ length: 10 }, () => []);
-  S.cantrips.forEach(k => byL[0].push(spellRow(k, '', true)));
-  S.racial.forEach(k => { const l = D.spells[k]?.l ?? 0; byL[l].push(spellRow(k, racialTag, true)); });
-  const featTag = ch.feats.some(f => f.id === 'magic-initiate') ? nFeatName('magic-initiate') : nInv('pact-of-the-tome');
-  (S.feat || []).forEach(k => { const l = D.spells[k]?.l ?? 0; byL[l].push(spellRow(k, featTag, true)); });
-  S.always.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, t('always'), true)); });
-  S.known.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, '', prep ? S.prepared.includes(k) : true)); });
-  S.arcanum.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, 'Arcanum', true)); });
-  const blocks = byL.map((rows, l) => {
-    if (l > 0 && !rows.length && !sp.slots[l - 1]) return '';
+  const sp = dv.spell || (ch.edit?.spells ? { ab: '', dc: '', atk: '', slots: Array(9).fill(0), none: true } : null);
+  if (!sp) return head(`<div class="namebox">${inp('spClass', val('spClass', className(ch.cls)), 'big')}<label>${t('spellClass')}</label></div>`) + `<p class="empty">${t('noSpells')}</p><p class="no-print" style="text-align:center"><button class="mini add" data-sinit>+ ${t('addSpell')}</button></p></section>`;
+  const lists = spellLists();
+  const maxShown = Math.max(1, ...lists.map((r, l) => (r.length || sp.slots[l - 1]) ? l : 0));
+  const blocks = lists.map((rows, l) => {
+    const show = l === 0 || rows.length || sp.slots[l - 1] || (ch.edit?.spells && l === maxShown + 1);
+    if (!show) return '';
     const hd = l === 0 ? `<div class="lvl"><b>0</b><span>${t('cantrips')}</span></div>` : `<div class="lvl"><b>${l}</b>${inp('slot.' + l, val('slot.' + l, sp.slots[l - 1] || ''), 'c')}<span>${t('slotsTotal')}</span>${inp('slotu.' + l, val('slotu.' + l, ''), 'c')}<span>${t('slotsUsed')}</span></div>`;
-    return `<div class="spl">${hd}<ul class="spells">${rows.join('')}</ul></div>`;
+    return `<div class="spl">${hd}<ul class="spells">${rows.map((x, i) => spellRow(x, l, i)).join('')}</ul><button class="mini add no-print" data-sadd="${l}">+ ${t('addSpell')}</button></div>`;
   }).join('');
-  return head(`<div class="namebox">${inp('spClass', val('spClass', sp.racialOnly ? fullRace(ch) : className(ch.cls) + (sp.pact ? ` · ${t('pactSlots')}` : '')), 'big')}<label>${t('spellClass')}</label></div>
-      <div class="infobox three"><div>${inp('spAb', val('spAb', t(sp.ab)), 'c')}<label>${t('spellAbility')}</label></div><div>${inp('spDC', val('spDC', sp.dc), 'c')}<label>${t('spellDC')}</label></div><div>${inp('spAtk', val('spAtk', sgn(sp.atk)), 'c')}<label>${t('spellAtk')}</label></div></div>`)
-    + `<div class="spgrid">${blocks}</div>${area('spNotes', val('spNotes', ''), 'small', 3)}</section>`;
+  const dl = `<datalist id="dl-spells">${Object.keys(D.spells).map(k => `<option value="${esc(nSpell(k))}">`).join('')}</datalist>`;
+  return head(`<div class="namebox">${inp('spClass', val('spClass', sp.none ? className(ch.cls) : sp.racialOnly ? fullRace(ch) : className(ch.cls) + (sp.pact ? ` · ${t('pactSlots')}` : '')), 'big')}<label>${t('spellClass')}</label></div>
+      <div class="infobox three"><div>${inp('spAb', val('spAb', sp.ab ? t(sp.ab) : ''), 'c')}<label>${t('spellAbility')}</label></div><div>${inp('spDC', val('spDC', sp.dc), 'c')}<label>${t('spellDC')}</label></div><div>${inp('spAtk', val('spAtk', sp.atk === '' ? '' : sgn(sp.atk)), 'c')}<label>${t('spellAtk')}</label></div></div>`)
+    + `<div class="spgrid">${blocks}</div>${dl}${area('spNotes', val('spNotes', ''), 'small', 3)}</section>`;
+}
+
+// ---------- editing features and spells ----------
+function ensureEdit() {
+  if (!ch.edit) ch.edit = {};
+  if (!ch.edit.feats) ch.edit.feats = JSON.parse(JSON.stringify(featList()));
+  if (!ch.edit.spells) ch.edit.spells = JSON.parse(JSON.stringify(spellLists()));
+}
+const spellAt = (id) => { const [l, i] = id.split(':').map(Number); return { l, i, x: ch.edit.spells[l][i] }; };
+function findSpell(name) {
+  const q = name.trim().toLowerCase(); if (!q) return null;
+  return Object.keys(D.spells).find(k => nSpell(k).toLowerCase() === q || D.spells[k].n.toLowerCase() === q) || null;
+}
+function rerenderKeepScroll(focusSel) { const y = scrollY; render(); scrollTo(0, y); if (focusSel) { const e = document.querySelector(focusSel); if (e) e.focus(); } saveDraft(); }
+function onEditInput(e) {
+  const d = e.target.dataset;
+  if (d.fe !== undefined) { ensureEdit(); ch.edit.feats[+d.fe].n = e.target.value; saveDraft(); return true; }
+  if (d.fd !== undefined) { ensureEdit(); ch.edit.feats[+d.fd].d = e.target.value; saveDraft(); return true; }
+  if (d.sn !== undefined) { ensureEdit(); spellAt(d.sn).x.n = e.target.value; saveDraft(); return true; }
+  if (d.sd !== undefined) { ensureEdit(); spellAt(d.sd).x.d = e.target.value; saveDraft(); return true; }
+  return false;
+}
+function onEditChange(e) {
+  const d = e.target.dataset; if (d.sn === undefined) return;
+  ensureEdit(); const { l, i, x } = spellAt(d.sn); const k = findSpell(e.target.value);
+  if (k && k !== x.k) {
+    const fresh = spellData(k, x.tag, x.p); const nl = D.spells[k].l;
+    if (nl === l) ch.edit.spells[l][i] = fresh; else { ch.edit.spells[l].splice(i, 1); ch.edit.spells[nl].push(fresh); }
+    rerenderKeepScroll();
+  }
+}
+async function onEditClick(e) {
+  const tg = e.target.closest('.tog');
+  if (tg) { const body = tg.closest('.ed').querySelector('.ebody'); body.hidden = !body.hidden; tg.textContent = body.hidden ? '▸' : '▾'; return true; }
+  const el = e.target.closest('[data-fdel],[data-fadd],[data-sp],[data-sdel],[data-sadd],[data-sinit],[data-trf],[data-trs]');
+  if (!el) return false;
+  const d = el.dataset; e.preventDefault(); ensureEdit();
+  if (d.fdel !== undefined) { ch.edit.feats.splice(+d.fdel, 1); rerenderKeepScroll(); }
+  else if (d.fadd !== undefined) { ch.edit.feats.push({ n: '', d: '' }); rerenderKeepScroll(`[data-fe="${ch.edit.feats.length - 1}"]`); }
+  else if (d.sp !== undefined) { const { x } = spellAt(d.sp); x.p = !x.p; el.classList.toggle('on', x.p); saveDraft(); }
+  else if (d.sdel !== undefined) { const { l, i } = spellAt(d.sdel); ch.edit.spells[l].splice(i, 1); rerenderKeepScroll(); }
+  else if (d.sadd !== undefined) { const l = +d.sadd; ch.edit.spells[l].push({ k: null, n: '', d: '', m: '', tag: '', p: true }); rerenderKeepScroll(`[data-sn="${l}:${ch.edit.spells[l].length - 1}"]`); }
+  else if (d.sinit !== undefined) { rerenderKeepScroll(); }
+  else if (d.trf !== undefined || d.trs !== undefined) {
+    const item = d.trf !== undefined ? ch.edit.feats[+d.trf] : spellAt(d.trs).x;
+    el.disabled = true; el.textContent = '…';
+    const out = await aiTranslate(item.d, lang());
+    if (out) { item.d = out.trim(); item.tr = false; const [kind, id] = (d.tk || '').split(':'); if (id) store.set(`rl.tr.${lang()}.${kind}.${id}`, item.d); rerenderKeepScroll(); }
+    else { el.disabled = false; el.textContent = '🌐 ' + t('translate'); toast(t('aiFailed')); }
+  }
+  return true;
 }
 
 function bindSheet() {
   const sheet = $('#sheet');
-  sheet.oninput = (e) => { const k = e.target.dataset?.k; if (k) setKey(k, e.target.value); };
-  sheet.onclick = async (e) => {
-    const b = e.target.closest('button.tr');
-    if (b) {
-      e.preventDefault(); const [kind, id] = b.dataset.tr.split(':');
-      const p = b.parentElement.querySelector('p.desc'); b.disabled = true; b.textContent = '…';
-      const out = await aiTranslate(p.textContent, lang());
-      if (out) { p.textContent = out.trim(); store.set(`rl.tr.${lang()}.${kind}.${id}`, out.trim()); b.remove(); } else { b.disabled = false; b.textContent = '🌐 ' + t('translate'); toast(t('aiFailed')); }
-    }
-  };
+  sheet.oninput = (e) => { if (onEditInput(e)) return; const k = e.target.dataset?.k; if (k) setKey(k, e.target.value); };
+  sheet.onchange = onEditChange;
+  sheet.onclick = onEditClick;
   const bs = $('#b-story'); if (bs) bs.onclick = async () => { if (aiLeft() <= 0) { toast(t('aiLimit')); return; } await runAI(false); };
   const bp = $('#b-portrait'); if (bp) bp.onclick = () => { ch.portraitSeed = Math.floor(Math.random() * 999999); ch.portraitOn = true; refresh(); };
   const img = $('#portrait');

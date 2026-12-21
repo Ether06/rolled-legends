@@ -179,3 +179,20 @@ footer .cc { font-size: .78em; opacity: .8; }
 .sandbox .sb-hide, .sandbox .ad-slot { display: none !important; }
 
 .disclaimer { max-width: 1500px; margin: 0 auto 6px; padding: 8px 14px; background: #f3e6c4; color: #3d2a1e; border-left: 4px solid var(--gold); border-radius: 6px; font-size: .85em; line-height: 1.4; }
+
+/* editable features and spells */
+.ed .erow { display: flex; align-items: center; gap: 2px; }
+.ed .en { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font-family: var(--serif); font-weight: 700; font-size: .93em; padding: 2px 3px; border-radius: 3px; }
+.ed .en:hover { background: #fff8e0; }
+.ed .en:focus { outline: 2px solid var(--gold); background: #fff; }
+.ed em { font-style: normal; color: var(--accent2); font-size: .75em; white-space: nowrap; }
+.tog, .x { border: 0; background: none; padding: 0 4px; color: var(--muted); font-size: .8em; border-radius: 4px; }
+.x { opacity: 0; }
+.ed:hover .x, .x:focus { opacity: 1; }
+@media (hover: none) { .x { opacity: .55; } }
+.ebody { padding: 2px 0 6px 18px; }
+.ebody textarea { width: 100%; font-size: .84em; }
+.feat.ed { border-bottom: 1px dotted #e0d2b6; padding: 2px 0; }
+.add { margin-top: 6px; }
+.pt { cursor: pointer; }
+@media print { .tog, .x, .add { display: none !important; } .ebody { display: none !important; } }
