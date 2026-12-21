@@ -1,14 +1,14 @@
 import { CONFIG } from './config.js';
 import { LANGS, LANG_NAMES, setLang, lang, t, has, personality } from './i18n.js';
 import { generate, derive, ABIL, SKILLS, SPECIES, CLASSES, BACKGROUNDS, VERSION } from './engine.js';
-import { aiLeft, aiSpend, aiStory, aiTranslate, portraitUrl } from './ai.js';
+import { aiLeft, aiSpend, aiStory, aiTranslate } from './ai.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sgn = (n) => (n >= 0 ? '+' : '') + n;
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or blocked */ } } };
 
-// Inside claude.ai the page cannot reach outside services: hide AI, portrait and print there.
+// Inside claude.ai the page cannot reach outside services: hide AI and print there.
 const SANDBOX = !!window.claude || /claudeusercontent|claude\.ai|claude\.site/.test(location.hostname);
 if (SANDBOX) document.documentElement.classList.add('sandbox');
 let D = null, OV = { spells: {}, features: {}, traits: {}, feats: {}, subs: {}, invocations: {}, metamagic: {}, mastery: {} }, ch = null, dv = null;
@@ -121,7 +121,7 @@ async function onGenerate() {
   refresh();
   if (o.ai) {
     if (aiLeft() <= 0) { toast(t('aiLimit')); return; }
-    await runAI(true);
+    await runAI();
   }
 }
 function summary() {
@@ -133,7 +133,7 @@ function summary() {
     signature_spells: [...ch.spells.cantrips.slice(0, 2), ...ch.spells.known.slice(0, 3)].map(k => D.spells[k]?.n),
   };
 }
-async function runAI(newPortrait) {
+async function runAI() {
   busy(true);
   const res = await aiStory(summary(), lang());
   busy(false);
@@ -143,10 +143,7 @@ async function runAI(newPortrait) {
     for (const k of ['age', 'height', 'weight', 'eyes', 'skin', 'hair', 'appearance', 'ideal', 'bond', 'flaw', 'backstory', 'allies', 'symbol', 'treasure']) if (res[k]) T[k] = String(res[k]);
     if (Array.isArray(res.traits)) T.traits = res.traits.join('\n'); else if (res.traits) T.traits = String(res.traits);
     if (res.name && String(res.name).length < 40) ch.name = String(res.name);
-    if (res.portrait_prompt) ch.portraitPrompt = `${RACE_LOOK[ch.race]}, ${String(res.portrait_prompt).slice(0, 400)}`;
-    if (newPortrait) ch.portraitOn = true;
   } else toast(t('aiFailed'));
-  ch.portraitOn = true;
   refresh();
 }
 function busy(on) { document.body.classList.toggle('ai-busy', on); const b = $('#busy'); if (b) b.textContent = on ? t('aiWorking') : ''; }
@@ -169,7 +166,6 @@ function fillFallbackText() {
     eyes: t('colorsEyes')[ch.body.eyes], hair: t('colorsHair')[ch.body.hair], skin: t('colorsSkin')[ch.body.skin],
     appearance: '', traits: tr.join('\n'), ideal, bond, flaw, backstory, allies: '', symbol: '', treasure: '', extra: '',
   };
-  ch.portraitOn = false; ch.portraitPrompt = '';
 }
 
 // ---------- editing ----------
@@ -292,7 +288,6 @@ function render() {
     </div>
   </section>`;
 
-  const portrait = ch.portraitOn && !SANDBOX ? `<img id="portrait" alt="${esc(ch.name)}" src="${esc(portraitUrl(ch.portraitPrompt || defaultPortraitPrompt(), ch.portraitSeed))}">` : crestSVG();
   const page2 = `
   <section class="page" id="p2">
     <header class="sh-head">
@@ -301,8 +296,7 @@ function render() {
     </header>
     <div class="grid2">
       <div>
-        <div class="box portrait-box"><div class="frame">${portrait}<div class="busy-ov">${t('aiPortrait')}</div></div>${area('text.appearance', ch.text.appearance, '', 3)}
-          <div class="btnrow no-print sb-hide"><button id="b-portrait" class="mini">🖼️ ${t('newPortrait')}</button></div><h4>${t('appearance')}</h4></div>
+        <div class="box portrait-box"><div class="frame">${crestSVG()}</div>${area('text.appearance', ch.text.appearance, '', 3)}<h4>${t('appearance')}</h4></div>
         <div class="box">${area('text.backstory', ch.text.backstory, 'story', 16)}<div class="btnrow no-print sb-hide"><button id="b-story" class="mini">✨ ${t('newStory')}</button></div><h4>${t('backstory')}</h4></div>
       </div>
       <div>
@@ -325,21 +319,6 @@ function atkNotes() {
   if (nAtk > 1) out.push(`${nAtk} ${t('attacksN')}`);
   if (dv.spell && !dv.spell.racialOnly) out.push(`${t('spellDC')} ${dv.spell.dc} · ${t('spellAtk')} ${sgn(dv.spell.atk)}`);
   return out.join('\n');
-}
-const RACE_LOOK = {
-  dwarf: 'stocky short dwarf with a thick braided beard', elf: 'slender elf with long pointed ears', halfling: 'small cheerful halfling, child-sized adult',
-  human: 'human', dragonborn: 'dragonborn, humanoid dragon with a reptilian dragon head, scales and no hair', gnome: 'tiny gnome with a big nose and bright curious eyes',
-  goliath: 'towering goliath with grey stone-like skin and dark tattoo-like markings', orc: 'orc with grey-green skin, strong jaw and small tusks', tiefling: 'tiefling with curved horns, a tail and solid-coloured eyes',
-};
-const CLASS_LOOK = {
-  barbarian: 'barbarian with furs and a greataxe', bard: 'bard with a lute and colourful clothes', cleric: 'cleric in armour with a holy symbol', druid: 'druid with leaves, wooden staff and nature motifs',
-  fighter: 'armoured fighter with sword and shield', monk: 'monk in simple robes, martial arts stance', paladin: 'paladin in shining plate armour', ranger: 'ranger with longbow and hooded cloak',
-  rogue: 'rogue in dark leather armour with daggers', sorcerer: 'sorcerer with crackling magic in the hands', warlock: 'warlock with eerie eldritch energy and dark robes', wizard: 'wizard with robes, wand and spellbook',
-};
-function defaultPortraitPrompt() {
-  const scales = ch.race === 'dragonborn' && ch.subsp ? `, ${ch.subsp.replace('draconic-ancestor-', '')} scales` : ch.subsp === 'elven-lineage-drow' ? ', dark skin and white hair' : '';
-  const hair = ch.race === 'dragonborn' ? '' : `, ${EN('colorsHair')[ch.body.hair]} hair`;
-  return `${ch.gender === 'm' ? 'male' : 'female'} ${RACE_LOOK[ch.race]}${scales}, ${CLASS_LOOK[ch.cls]}${hair}, ${EN('colorsEyes')[ch.body.eyes]} eyes`;
 }
 function crestSVG() {
   const ini = esc((ch.name || '?').trim().charAt(0).toUpperCase());
@@ -445,10 +424,7 @@ function bindSheet() {
   sheet.oninput = (e) => { if (onEditInput(e)) return; const k = e.target.dataset?.k; if (k) setKey(k, e.target.value); };
   sheet.onchange = onEditChange;
   sheet.onclick = onEditClick;
-  const bs = $('#b-story'); if (bs) bs.onclick = async () => { if (aiLeft() <= 0) { toast(t('aiLimit')); return; } await runAI(false); };
-  const bp = $('#b-portrait'); if (bp) bp.onclick = () => { ch.portraitSeed = Math.floor(Math.random() * 999999); ch.portraitOn = true; refresh(); };
-  const img = $('#portrait');
-  if (img) { document.body.classList.add('img-loading'); img.onload = () => document.body.classList.remove('img-loading'); img.onerror = () => { document.body.classList.remove('img-loading'); img.replaceWith(Object.assign(document.createElement('div'), { innerHTML: crestSVG() }).firstChild); }; }
+  const bs = $('#b-story'); if (bs) bs.onclick = async () => { if (aiLeft() <= 0) { toast(t('aiLimit')); return; } await runAI(); };
 }
 
 // ---------- save / list / share ----------

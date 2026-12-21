@@ -1,4 +1,4 @@
-// AI text (story, translation) and AI portrait.
+// AI text (story, translation).
 import { CONFIG } from './config.js';
 
 const DAY_KEY = 'rl.ai.day';
@@ -50,15 +50,14 @@ export async function aiStory(summary, lang) {
   const system = 'You write original character material for tabletop fantasy role-playing games. Never use names, places, gods or characters from published settings or real people. Keep content suitable for teenagers. Reply with one valid JSON object and nothing else.';
   const user = `Create the personality, appearance and backstory for this playable character.
 Character: ${JSON.stringify(summary)}
-Write every text value in ${LANG_FULL[lang] || 'English'}, except "portrait_prompt", which must be in English.
+Write every text value in ${LANG_FULL[lang] || 'English'}.
 Return JSON with exactly these keys:
 {"name": "keep the given name or improve it, same culture", "age": "number with unit", "height": "with unit ${lang === 'en' ? '(feet and inches)' : '(metres)'}", "weight": "with unit ${lang === 'en' ? '(pounds)' : '(kilograms)'}", "eyes": "", "skin": "", "hair": "",
 "appearance": "2-3 sentences on look, clothing and distinctive marks",
 "traits": ["personality trait", "personality trait"], "ideal": "one sentence", "bond": "one sentence", "flaw": "one sentence",
 "backstory": "160-220 words that explain how the background, class and level fit together, in 2-3 paragraphs",
 "allies": "1-3 allies or organizations with one line each", "symbol": "name of the organization's symbol or emblem",
-"treasure": "1-3 personal keepsakes or treasures fitting the level",
-"portrait_prompt": "max 45 words: physical description for a painted fantasy portrait: race, gender, age, face, hair, clothing, gear, mood"}
+"treasure": "1-3 personal keepsakes or treasures fitting the level"}
 Make the ideal fit the alignment, and the flaw a real weakness that creates interesting play.`;
   const text = await aiText(system, user);
   return parseJSON(text);
@@ -67,9 +66,4 @@ Make the ideal fit the alignment, and the flaw a real weakness that creates inte
 export async function aiTranslate(text, lang) {
   const system = 'You translate tabletop role-playing game rules text faithfully and concisely. Keep dice notation and numbers unchanged. Reply with the translation only.';
   return aiText(system, `Translate into ${LANG_FULL[lang] || 'English'}:\n\n${text}`);
-}
-
-export function portraitUrl(prompt, seed) {
-  const p = `${prompt}, fantasy character portrait, detailed digital painting, soft dramatic lighting, upper body, plain dark background, no text, no watermark`;
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=512&height=640&seed=${seed}&nologo=true&model=flux&referrer=${encodeURIComponent(CONFIG.POLLINATIONS_REFERRER)}`;
 }
