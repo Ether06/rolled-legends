@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { LANGS, LANG_NAMES, setLang, lang, t, has, personality } from './i18n.js';
-import { generate, derive, ABIL, SKILLS, RACES, CLASSES, BACKGROUNDS } from './engine.js';
+import { generate, derive, ABIL, SKILLS, SPECIES, CLASSES, BACKGROUNDS, VERSION } from './engine.js';
 import { aiLeft, aiSpend, aiStory, aiTranslate, portraitUrl } from './ai.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -11,7 +11,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 // Inside claude.ai the page cannot reach outside services: hide AI, portrait and print there.
 const SANDBOX = !!window.claude || /claudeusercontent|claude\.ai|claude\.site/.test(location.hostname);
 if (SANDBOX) document.documentElement.classList.add('sandbox');
-let D = null, OV = { spells: {}, features: {}, traits: {} }, ch = null, dv = null;
+let D = null, OV = { spells: {}, features: {}, traits: {}, feats: {}, subs: {}, invocations: {}, metamagic: {}, mastery: {} }, ch = null, dv = null;
 const EN = (key) => { const cur = lang(); setLang('en'); const v = t(key); setLang(cur); return v; };
 
 // ---------- names in the current language ----------
@@ -23,6 +23,13 @@ const nDmg = (k) => k ? (has('d-' + k) ? t('d-' + k) : k) : '';
 const abS = (a) => t(a + '_s');
 const DC = { it: 'CD', en: 'DC', fr: 'DD', es: 'CD', de: 'SG', pt: 'CD' };
 const raceName = (r) => t('r-' + r), className = (c) => t('c-' + c);
+const fullRace = (c) => raceName(c.race) + (c.subsp ? ` (${has('ss-' + c.subsp) ? t('ss-' + c.subsp) : (has('dc-' + c.subsp.replace('draconic-ancestor-', '')) ? t('dc-' + c.subsp.replace('draconic-ancestor-', '')) : c.subsp)})` : '');
+const nSub = (k) => OV.subs?.[k] || D.subNames[k] || k;
+const nFeatName = (k) => OV.feats?.[k]?.n || D.feats[k]?.n || k;
+const nMastery = (k) => OV.mastery?.[k] || D.mastery[k]?.n || k;
+const nInv = (k) => OV.invocations?.[k] || D.invocations[k]?.n || k;
+const nMeta = (k) => OV.metamagic?.[k] || D.metamagic[k] || k;
+const nPick = (p) => p.startsWith('inv:') ? nInv(p.slice(4)) : p.startsWith('mm:') ? nMeta(p.slice(3)) : t(p);
 function fmtSpeed(ft) { return lang() === 'en' ? `${ft} ft` : `${(ft / 5 * 1.5).toLocaleString(lang(), { maximumFractionDigits: 1 })} m`; }
 function fmtHeight(cm) { if (lang() === 'en') { const inch = Math.round(cm / 2.54); return `${Math.floor(inch / 12)}'${inch % 12}"`; } return `${(cm / 100).toLocaleString(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`; }
 function fmtWeight(kg) { return lang() === 'en' ? `${Math.round(kg * 2.2)} lb` : `${kg} kg`; }
@@ -39,13 +46,13 @@ async function boot() {
   mountAds();
   let loaded = false;
   if (location.hash.startsWith('#c=')) { try { ch = await decodeChar(location.hash.slice(3)); loaded = true; } catch (e) { console.warn(e); } }
-  if (!loaded) { const draft = store.get('rl.draft'); if (draft?.v === 1) { ch = draft; loaded = true; } }
+  if (!loaded) { const draft = store.get('rl.draft'); if (draft?.v === VERSION && D.classes[draft.cls]) { ch = draft; loaded = true; } }
   if (!loaded) { ch = generate(D, { level: 1 }); fillFallbackText(); }
   refresh();
 }
 async function loadOverlay() {
-  OV = { spells: {}, features: {}, traits: {} };
-  if (lang() === 'it' || lang() === 'fr') { try { OV = await (await fetch(`data/rules.${lang()}.json`)).json(); } catch { /* keep English */ } }
+  OV = { spells: {}, features: {}, traits: {}, feats: {}, subs: {}, invocations: {}, metamagic: {}, mastery: {} };
+  if (lang() === 'it' || lang() === 'fr') { try { OV = { ...OV, ...(await (await fetch(`data/rules.${lang()}.json`)).json()) }; } catch { /* keep English */ } }
 }
 
 // ---------- controls ----------
@@ -55,14 +62,22 @@ function buildControls() {
   const last = store.get('rl.opts', { level: 1, race: '', cls: '', bg: '', method: 'roll', ai: true });
   c.innerHTML = `
     <label>${t('level')}<select id="o-level">${Array.from({ length: 20 }, (_, i) => opt(i + 1, i + 1, last.level == i + 1)).join('')}</select></label>
-    <label>${t('race')}<select id="o-race">${opt('', t('random'))}${RACES.map(r => opt(r, raceName(r), last.race === r)).join('')}</select></label>
+    <label>${t('race')}<select id="o-race">${opt('', t('random'))}${SPECIES.map(r => opt(r, raceName(r), last.race === r)).join('')}</select></label>
     <label>${t('class')}<select id="o-cls">${opt('', t('random'))}${CLASSES.map(x => opt(x, className(x), last.cls === x)).join('')}</select></label>
+    <label>${t('subclass')}<select id="o-sub"></select></label>
     <label>${t('background')}<select id="o-bg">${opt('', t('random'))}${Object.keys(BACKGROUNDS).map(b => opt(b, t('b-' + b), last.bg === b)).join('')}</select></label>
     <label>${t('abilityMethod')}<select id="o-method">${opt('roll', t('roll4d6'), last.method === 'roll')}${opt('array', t('stdArray'), last.method === 'array')}</select></label>
     ${SANDBOX ? '' : `<label class="chk"><input type="checkbox" id="o-ai" ${last.ai ? 'checked' : ''}> ${t('useAI')} <small id="ai-left"></small></label>`}
     <button id="b-gen" class="primary">🎲 ${t('generate')}</button>
     <p class="hint">${t('lockHint')}</p>`;
   $('#b-gen').onclick = onGenerate;
+  const fillSubs = () => {
+    const c = $('#o-cls').value, sel = $('#o-sub');
+    const list = c ? D.subList[c] : [];
+    sel.innerHTML = opt('', t('random')) + list.map(k => opt(k, nSub(k) + (D.subclasses[k] ? ` ✦ ${t('complete')}` : ''), last.sub === k)).join('');
+    sel.disabled = !c;
+  };
+  $('#o-cls').onchange = fillSubs; fillSubs();
   const ls = $('#lang');
   ls.innerHTML = LANGS.map(l => opt(l, LANG_NAMES[l], l === lang())).join('');
   ls.onchange = async () => {
@@ -73,7 +88,7 @@ function buildControls() {
   updateAiLeft();
 }
 function updateAiLeft() { const e = $('#ai-left'); if (e) e.textContent = `(${aiLeft()} ${t('aiLeft')})`; }
-function readOpts() { return { level: +$('#o-level').value, race: $('#o-race').value, cls: $('#o-cls').value, bg: $('#o-bg').value, method: $('#o-method').value, ai: !SANDBOX && !!$('#o-ai')?.checked }; }
+function readOpts() { return { level: +$('#o-level').value, race: $('#o-race').value, cls: $('#o-cls').value, sub: $('#o-sub').value, bg: $('#o-bg').value, method: $('#o-method').value, ai: !SANDBOX && !!$('#o-ai')?.checked }; }
 
 function staticTexts() {
   document.documentElement.lang = lang();
@@ -86,6 +101,7 @@ function staticTexts() {
   $('#faq').innerHTML = t('faq').map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
   $('#f-credits').textContent = t('credits'); $('#f-privacy').textContent = t('privacy');
   $('#f-legal').textContent = t('notAffiliated');
+  $('#disclaimer').textContent = t('disclaimer');
   $('#actions').innerHTML = `
     <button id="b-save">💾 ${t('save')}</button>
     <button id="b-list">📜 ${t('myChars')}</button>
@@ -99,7 +115,7 @@ function staticTexts() {
 // ---------- generation ----------
 async function onGenerate() {
   const o = readOpts(); store.set('rl.opts', o);
-  ch = generate(D, { level: o.level, race: o.race, cls: o.cls, bg: o.bg, method: o.method });
+  ch = generate(D, { level: o.level, race: o.race, cls: o.cls, sub: o.sub, bg: o.bg, method: o.method });
   fillFallbackText();
   history.replaceState(null, '', location.pathname + location.search);
   refresh();
@@ -109,13 +125,12 @@ async function onGenerate() {
   }
 }
 function summary() {
-  const C = D.classes[ch.cls];
   const top = [...ABIL].sort((a, b) => ch.ab[b] - ch.ab[a]).slice(0, 2).map(a => EN(a));
   return {
-    name: ch.name, gender: ch.gender === 'm' ? 'male' : 'female', race: EN('r-' + ch.race) + (ch.dragon ? ` (${EN('dc-' + ch.dragon)} dragon ancestry)` : ''),
-    class: `${EN('c-' + ch.cls)} (${EN('s-' + ch.sub)})`, level: ch.level, background: EN('b-' + ch.bg), alignment: EN(ch.align),
-    best_abilities: top, key_features: dv.features.filter(f => f.k === 'f').slice(-6).map(f => D.features[f.id]?.n),
-    signature_spells: [...ch.spells.cantrips.slice(0, 2), ...ch.spells.known.slice(0, 3)].map(k => D.spells[k]?.n), subclass_flavor: C.subFlavor,
+    name: ch.name, gender: ch.gender === 'm' ? 'male' : 'female', species: EN('r-' + ch.race) + (ch.subsp ? ` (${ch.subsp.replace(/-/g, ' ')})` : ''),
+    class: `${EN('c-' + ch.cls)}${ch.level >= 3 ? ` (${D.subNames[ch.sub]})` : ''}`, level: ch.level, background: EN('b-' + ch.bg), alignment: EN(ch.align), rules: 'fifth edition, 2024 rules',
+    best_abilities: top, key_features: dv.features.filter(f => f.k === 'f').slice(-6).map(f => D.features[f.id]?.n), feats: ch.feats.map(f => D.feats[f.id]?.n),
+    signature_spells: [...ch.spells.cantrips.slice(0, 2), ...ch.spells.known.slice(0, 3)].map(k => D.spells[k]?.n),
   };
 }
 async function runAI(newPortrait) {
@@ -145,7 +160,7 @@ function fillFallbackText() {
   const ideal = (ideals.length ? R(ideals) : R(P.ideals))[0];
   const bond = R(P.bonds), flaw = R(P.flaws);
   const isIt = lang() === 'it';
-  const rc = raceName(ch.race), cl = className(ch.cls), bgn = t('b-' + ch.bg);
+  const rc = fullRace(ch), cl = className(ch.cls), bgn = t('b-' + ch.bg);
   const backstory = isIt
     ? `${ch.name} (${rc}, ${cl} di livello ${ch.level}) ha alle spalle un passato da ${bgn.toLowerCase()}. ${bond} È stato proprio questo a ${ch.gender === 'f' ? 'spingerla' : 'spingerlo'} sulla strada dell'avventura e ad ${ch.gender === 'f' ? 'avvicinarla' : 'avvicinarlo'} alla via del ${cl.toLowerCase()}.\n\n${ideal} Chi ${ch.gender === 'f' ? 'la' : 'lo'} conosce sa però che ha un punto debole: ${flaw.charAt(0).toLowerCase() + flaw.slice(1)}`
     : `${ch.name} (${EN('r-' + ch.race)}, level ${ch.level} ${EN('c-' + ch.cls)}) comes from a past as a ${EN('b-' + ch.bg).toLowerCase()}. ${bond} That is what set them on the road to adventure and the path of the ${EN('c-' + ch.cls).toLowerCase()}.\n\n${ideal} Those who know them, though, know their weak spot: ${flaw.charAt(0).toLowerCase() + flaw.slice(1)}`;
@@ -181,7 +196,8 @@ function profText() {
   const lines = [];
   lines.push(`${t('armorLbl')}: ${dv.armorProf.map(x => t('p-' + x)).join(', ') || '—'}`);
   lines.push(`${t('weaponsLbl')}: ${dv.weaponProf.map(x => has('p-' + x) ? t('p-' + x) : D.profs[x] || x).join(', ')}`);
-  if (dv.toolProf.length) lines.push(`${t('toolsLbl')}: ${[...new Set(dv.toolProf)].map(x => t(x)).join(', ')}`);
+  if (ch.masteries?.length) lines.push(`${t('masteries')}: ${ch.masteries.map(i => `${nEq(i)} (${nMastery(D.eq[i].m)})`).join(', ')}`);
+  if (dv.toolProf.length) lines.push(`${t('toolsLbl')}: ${[...new Set(dv.toolProf)].map(x => has(x) ? t(x) : (D.profs[x.slice(2)] || x)).join(', ')}`);
   lines.push(`${t('languagesLbl')}: ${ch.langs.map(l => t('l-' + l)).join(', ')}`);
   return lines.join('\n');
 }
@@ -190,14 +206,13 @@ function equipText() {
   if (ch.armor) items.push(nEq(ch.armor));
   if (ch.shield) items.push(nEq('shield'));
   for (const { i, q } of ch.equip) items.push((q > 1 ? `${q}× ` : '') + nEq(i));
-  BACKGROUNDS[ch.bg].kit.forEach(k => { if (!ch.equip.some(e => e.i === k)) items.push(nEq(k)); });
   return items.join('\n');
 }
 function atkRows() {
   const rows = dv.attacks.map(a => {
     const name = a.n.startsWith('e-') ? nEq(a.n.slice(2)) : a.n.startsWith('sp-') ? nSpell(a.n.slice(3)) : t(a.n);
     const bonus = a.b != null ? sgn(a.b) : `${DC[lang()]} ${a.dc} ${abS(a.save)}`;
-    const dmg = `${a.d} ${nDmg(a.t)}${a.rage ? ` (+${a.rage} ${t('rage')})` : ''}${a.r ? ` · ${a.r} ft` : ''}`;
+    const dmg = `${a.d} ${nDmg(a.t)}${a.rage ? ` (+${a.rage} ${t('rage')})` : ''}${a.ms ? ` · ${nMastery(a.ms)}` : ''}${a.r ? ` · ${a.r} ft` : ''}`;
     return [name, bonus, dmg];
   });
   while (rows.length < 5) rows.push(['', '', '']);
@@ -206,18 +221,19 @@ function atkRows() {
 function featureItem(f) {
   let name = '', desc = '', kind = 'feat';
   if (f.k === 'tr') { name = nTrait(f.id); desc = OV.traits[f.id]?.d || D.traits[f.id]?.d; kind = 'trait'; }
-  else if (f.k === 'bg') { name = `${t('bf-' + f.id)} (${t('b-' + f.id)})`; desc = t('bfd-' + f.id); kind = 'bg'; }
+  else if (f.k === 'feat') { name = `${nFeatName(f.id)}${f.list && f.id === 'magic-initiate' ? ` (${className(f.list)})` : ''} — ${t(f.src === 'class' || f.src === 'sub' ? 'featClass' : 'featOrigin')}`; desc = D.feats[f.id]?.d; kind = 'featx'; }
+  else if (f.k === 'sub') { name = nSub(f.id); desc = t('subNotSrd'); kind = 'bg'; }
   else { name = nFeat(f.id); desc = OV.features[f.id]?.d || D.features[f.id]?.d; }
-  if (f.id === 'draconic-ancestry' && ch.dragon) name += ` — ${t('dc-' + ch.dragon)}`;
-  if (f.picks?.length) name += `: ${f.picks.map(p => t(p)).join(', ')}`;
-  const needTr = kind !== 'bg' && !(lang() === 'en' || (lang() === 'fr' && desc));
+  if ((f.id === 'draconic-ancestry' || f.id === 'elven-lineage' || f.id === 'gnomish-lineage' || f.id === 'giant-ancestry' || f.id === 'fiendish-legacy') && ch.subsp) name += ` — ${fullRace(ch).replace(/^[^(]*\(|\)$/g, '')}`;
+  if (f.picks?.length) name += `: ${f.picks.map(nPick).join(', ')}`;
+  const needTr = kind !== 'bg' && !!desc && !(lang() === 'en' || (lang() === 'fr' && OV.features?.[f.id]?.d));
   return `<details class="feat"><summary>${esc(name)}</summary><p class="desc" data-tr="${kind}:${esc(f.id)}">${esc(cachedTr(kind, f.id) || desc || '')}</p>${needTr && !cachedTr(kind, f.id) ? `<button class="mini tr" data-tr="${kind}:${esc(f.id)}">🌐 ${t('translate')}</button>` : ''}</details>`;
 }
 function cachedTr(kind, id) { return store.get(`rl.tr.${lang()}.${kind}.${id}`, null); }
 
 function render() {
   const C = D.classes[ch.cls];
-  const cl = `${className(ch.cls)} ${ch.level} (${t('s-' + ch.sub)})`;
+  const cl = `${className(ch.cls)} ${ch.level}${ch.level >= 3 ? ` (${nSub(ch.sub)})` : ''}`;
   const coins = t('coins');
   const page1 = `
   <section class="page" id="p1">
@@ -227,7 +243,7 @@ function render() {
         <div>${inp('classLevel', val('classLevel', cl))}<label>${t('classLevel')}</label></div>
         <div>${inp('bgName', val('bgName', t('b-' + ch.bg)))}<label>${t('background')}</label></div>
         <div>${inp('player', ch.player)}<label>${t('playerName')}</label></div>
-        <div>${inp('raceName', val('raceName', raceName(ch.race)))}<label>${t('race')}</label></div>
+        <div>${inp('raceName', val('raceName', fullRace(ch)))}<label>${t('race')}</label></div>
         <div>${inp('alignName', val('alignName', t(ch.align)))}<label>${t('alignment')}</label></div>
         <div>${inp('xp', val('xp', ch.xp.toLocaleString(lang())))}<label>${t('xp')}</label></div>
       </div>
@@ -299,13 +315,15 @@ function render() {
 function atkNotes() {
   const out = [], L = D.classes[ch.cls].levels[ch.level - 1];
   if (ch.cls === 'rogue') out.push(`${t('sneak')}: ${L.cs.sneak_attack.dice_count}d${L.cs.sneak_attack.dice_value}`);
+  const nAtk = ch.cls === 'fighter' ? (ch.level >= 20 ? 4 : ch.level >= 11 ? 3 : ch.level >= 5 ? 2 : 1) : (['barbarian', 'monk', 'paladin', 'ranger'].includes(ch.cls) && ch.level >= 5 ? 2 : 1);
+  if (nAtk > 1) out.push(`${nAtk} ${t('attacksN')}`);
   if (dv.spell && !dv.spell.racialOnly) out.push(`${t('spellDC')} ${dv.spell.dc} · ${t('spellAtk')} ${sgn(dv.spell.atk)}`);
   return out.join('\n');
 }
 const RACE_LOOK = {
-  dwarf: 'stocky short dwarf with a thick braided beard', elf: 'slender high elf with long pointed ears', halfling: 'small cheerful halfling, child-sized adult',
+  dwarf: 'stocky short dwarf with a thick braided beard', elf: 'slender elf with long pointed ears', halfling: 'small cheerful halfling, child-sized adult',
   human: 'human', dragonborn: 'dragonborn, humanoid dragon with a reptilian dragon head, scales and no hair', gnome: 'tiny gnome with a big nose and bright curious eyes',
-  'half-elf': 'half-elf with slightly pointed ears', 'half-orc': 'half-orc with grey-green skin and small tusks', tiefling: 'tiefling with curved horns, a tail and solid-coloured eyes',
+  goliath: 'towering goliath with grey stone-like skin and dark tattoo-like markings', orc: 'orc with grey-green skin, strong jaw and small tusks', tiefling: 'tiefling with curved horns, a tail and solid-coloured eyes',
 };
 const CLASS_LOOK = {
   barbarian: 'barbarian with furs and a greataxe', bard: 'bard with a lute and colourful clothes', cleric: 'cleric in armour with a holy symbol', druid: 'druid with leaves, wooden staff and nature motifs',
@@ -313,7 +331,7 @@ const CLASS_LOOK = {
   rogue: 'rogue in dark leather armour with daggers', sorcerer: 'sorcerer with crackling magic in the hands', warlock: 'warlock with eerie eldritch energy and dark robes', wizard: 'wizard with robes, wand and spellbook',
 };
 function defaultPortraitPrompt() {
-  const scales = ch.race === 'dragonborn' && ch.dragon ? `, ${EN('dc-' + ch.dragon)} scales` : '';
+  const scales = ch.race === 'dragonborn' && ch.subsp ? `, ${ch.subsp.replace('draconic-ancestor-', '')} scales` : ch.subsp === 'elven-lineage-drow' ? ', dark skin and white hair' : '';
   const hair = ch.race === 'dragonborn' ? '' : `, ${EN('colorsHair')[ch.body.hair]} hair`;
   return `${ch.gender === 'm' ? 'male' : 'female'} ${RACE_LOOK[ch.race]}${scales}, ${CLASS_LOOK[ch.cls]}${hair}, ${EN('colorsEyes')[ch.body.eyes]} eyes`;
 }
@@ -335,10 +353,12 @@ function page3(C) {
   if (!dv.spell) return head(`<div class="namebox">${inp('spClass', val('spClass', className(ch.cls)), 'big')}<label>${t('spellClass')}</label></div>`) + `<p class="empty">${t('noSpells')}</p></section>`;
   const S = ch.spells, sp = dv.spell;
   const prep = ['cleric', 'druid', 'paladin', 'wizard'].includes(ch.cls);
-  const racialTag = raceName(ch.race);
+  const racialTag = fullRace(ch);
   const byL = Array.from({ length: 10 }, () => []);
   S.cantrips.forEach(k => byL[0].push(spellRow(k, '', true)));
   S.racial.forEach(k => { const l = D.spells[k]?.l ?? 0; byL[l].push(spellRow(k, racialTag, true)); });
+  const featTag = ch.feats.some(f => f.id === 'magic-initiate') ? nFeatName('magic-initiate') : nInv('pact-of-the-tome');
+  (S.feat || []).forEach(k => { const l = D.spells[k]?.l ?? 0; byL[l].push(spellRow(k, featTag, true)); });
   S.always.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, t('always'), true)); });
   S.known.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, '', prep ? S.prepared.includes(k) : true)); });
   S.arcanum.forEach(k => { const l = D.spells[k]?.l; if (l) byL[l].push(spellRow(k, 'Arcanum', true)); });
@@ -347,7 +367,7 @@ function page3(C) {
     const hd = l === 0 ? `<div class="lvl"><b>0</b><span>${t('cantrips')}</span></div>` : `<div class="lvl"><b>${l}</b>${inp('slot.' + l, val('slot.' + l, sp.slots[l - 1] || ''), 'c')}<span>${t('slotsTotal')}</span>${inp('slotu.' + l, val('slotu.' + l, ''), 'c')}<span>${t('slotsUsed')}</span></div>`;
     return `<div class="spl">${hd}<ul class="spells">${rows.join('')}</ul></div>`;
   }).join('');
-  return head(`<div class="namebox">${inp('spClass', val('spClass', sp.racialOnly ? raceName(ch.race) : className(ch.cls)), 'big')}<label>${t('spellClass')}</label></div>
+  return head(`<div class="namebox">${inp('spClass', val('spClass', sp.racialOnly ? fullRace(ch) : className(ch.cls) + (sp.pact ? ` · ${t('pactSlots')}` : '')), 'big')}<label>${t('spellClass')}</label></div>
       <div class="infobox three"><div>${inp('spAb', val('spAb', t(sp.ab)), 'c')}<label>${t('spellAbility')}</label></div><div>${inp('spDC', val('spDC', sp.dc), 'c')}<label>${t('spellDC')}</label></div><div>${inp('spAtk', val('spAtk', sgn(sp.atk)), 'c')}<label>${t('spellAtk')}</label></div></div>`)
     + `<div class="spgrid">${blocks}</div>${area('spNotes', val('spNotes', ''), 'small', 3)}</section>`;
 }
@@ -381,12 +401,12 @@ function saveChar() {
 function showList() {
   const list = store.get('rl.chars', []);
   const m = $('#modal');
-  m.innerHTML = `<div class="card"><h3>${t('myChars')}</h3>${list.length ? `<ul class="clist">${list.map(x => `<li><b>${esc(x.name)}</b> — ${esc(raceName(x.race))}, ${esc(className(x.cls))} ${x.level}<span><button class="mini" data-open="${x.id}">${t('open')}</button><button class="mini" data-del="${x.id}">${t('delete')}</button></span></li>`).join('')}</ul>` : `<p>${t('noChars')}</p>`}<button class="mini" id="m-close">${t('close')}</button></div>`;
+  m.innerHTML = `<div class="card"><h3>${t('myChars')}</h3>${list.length ? `<ul class="clist">${list.map(x => `<li><b>${esc(x.name)}</b> — ${esc(D.species[x.race] ? raceName(x.race) : x.race)}, ${esc(className(x.cls))} ${x.level}<span><button class="mini" data-open="${x.id}">${t('open')}</button><button class="mini" data-del="${x.id}">${t('delete')}</button></span></li>`).join('')}</ul>` : `<p>${t('noChars')}</p>`}<button class="mini" id="m-close">${t('close')}</button></div>`;
   m.hidden = false;
   m.onclick = (e) => {
     if (e.target === m || e.target.id === 'm-close') { m.hidden = true; return; }
     const o = e.target.dataset.open, d = e.target.dataset.del;
-    if (o) { ch = list.find(x => x.id === o).data; m.hidden = true; refresh(); scrollTo({ top: $('#sheet').offsetTop - 10, behavior: 'smooth' }); }
+    if (o) { const c = list.find(x => x.id === o).data; if (c.v !== VERSION) { toast(t('oldVersion')); return; } ch = c; m.hidden = true; refresh(); scrollTo({ top: $('#sheet').offsetTop - 10, behavior: 'smooth' }); }
     if (d) { store.set('rl.chars', list.filter(x => x.id !== d)); showList(); }
   };
 }
@@ -402,7 +422,7 @@ async function encodeChar(obj) {
 async function decodeChar(s) {
   const bytes = unb64u(s.slice(1));
   const txt = s[0] === 'z' ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(bytes);
-  const o = JSON.parse(txt); if (o.v !== 1 || !D.classes[o.cls] || !D.races[o.race]) throw new Error('bad'); return o;
+  const o = JSON.parse(txt); if (o.v !== VERSION || !D.classes[o.cls] || !D.species[o.race]) throw new Error('bad'); return o;
 }
 async function shareChar() {
   const { id, ...rest } = ch;

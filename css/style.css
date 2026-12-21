@@ -177,3 +177,5 @@ footer .cc { font-size: .78em; opacity: .8; }
 }
 
 .sandbox .sb-hide, .sandbox .ad-slot { display: none !important; }
+
+.disclaimer { max-width: 1500px; margin: 0 auto 6px; padding: 8px 14px; background: #f3e6c4; color: #3d2a1e; border-left: 4px solid var(--gold); border-radius: 6px; font-size: .85em; line-height: 1.4; }
