@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { LANGS, LANG_NAMES, setLang, lang, t, has, personality } from './i18n.js';
-import { generate, derive, ABIL, SKILLS, SPECIES, CLASSES, BACKGROUNDS, VERSION } from './engine.js';
+import { generate, derive, ABIL, SKILLS, SPECIES, CLASSES, EXTRA_CLASSES, BACKGROUNDS, VERSION } from './engine.js';
+import { extendRules, extendOverlay, subText, GROUPS, speciesIn, isHomebrew } from './extra.js';
 import { aiLeft, aiSpend, aiStory, aiTranslate } from './ai.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -40,6 +41,7 @@ async function boot() {
   const l = url.searchParams.get('lang') || store.get('rl.lang') || (navigator.language || 'en').slice(0, 2);
   setLang(LANGS.includes(l) ? l : 'en');
   D = await (await fetch('data/rules.json')).json();
+  extendRules(D);
   await loadOverlay();
   buildControls();
   staticTexts();
@@ -53,17 +55,20 @@ async function boot() {
 async function loadOverlay() {
   OV = { spells: {}, features: {}, traits: {}, feats: {}, subs: {}, invocations: {}, metamagic: {}, mastery: {} };
   if (lang() === 'it' || lang() === 'fr') { try { OV = { ...OV, ...(await (await fetch(`data/rules.${lang()}.json`)).json()) }; } catch { /* keep English */ } }
+  extendOverlay(OV, lang());
 }
 
 // ---------- controls ----------
 function opt(v, label, sel) { return `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(label)}</option>`; }
+const group = (label, opts) => `<optgroup label="${esc(label)}">${opts.join('')}</optgroup>`;
+const byName = (ks, f) => [...ks].sort((a, b) => f(a).localeCompare(f(b), lang()));
 function buildControls() {
   const c = $('#controls');
   const last = store.get('rl.opts', { level: 1, race: '', cls: '', bg: '', method: 'roll', ai: true });
   c.innerHTML = `
     <label>${t('level')}<select id="o-level">${Array.from({ length: 20 }, (_, i) => opt(i + 1, i + 1, last.level == i + 1)).join('')}</select></label>
-    <label>${t('race')}<select id="o-race">${opt('', t('random'))}${SPECIES.map(r => opt(r, raceName(r), last.race === r)).join('')}</select></label>
-    <label>${t('class')}<select id="o-cls">${opt('', t('random'))}${CLASSES.map(x => opt(x, className(x), last.cls === x)).join('')}</select></label>
+    <label>${t('race')}<select id="o-race">${opt('', t('random'))}${group(t('g-free'), byName(SPECIES, raceName).map(r => opt(r, raceName(r), last.race === r)))}${GROUPS.map(g => group(has('g-' + g) ? t('g-' + g) : g, byName(speciesIn(g), raceName).map(r => opt(r, raceName(r), last.race === r)))).join('')}</select></label>
+    <label>${t('class')}<select id="o-cls">${opt('', t('random'))}${[...CLASSES, ...EXTRA_CLASSES].map(x => opt(x, className(x) + (isHomebrew(x) ? ' (homebrew)' : ''), last.cls === x)).join('')}</select></label>
     <label>${t('subclass')}<select id="o-sub"></select></label>
     <label>${t('background')}<select id="o-bg">${opt('', t('random'))}${Object.keys(BACKGROUNDS).map(b => opt(b, t('b-' + b), last.bg === b)).join('')}</select></label>
     <label>${t('abilityMethod')}<select id="o-method">${opt('roll', t('roll4d6'), last.method === 'roll')}${opt('array', t('stdArray'), last.method === 'array')}</select></label>
@@ -74,7 +79,7 @@ function buildControls() {
   const fillSubs = () => {
     const c = $('#o-cls').value, sel = $('#o-sub');
     const list = c ? D.subList[c] : [];
-    sel.innerHTML = opt('', t('random')) + list.map(k => opt(k, nSub(k) + (D.subclasses[k] ? ` ✦ ${t('complete')}` : ''), last.sub === k)).join('');
+    sel.innerHTML = opt('', t('random')) + [...list].sort((a, b) => !!D.subclasses[b] - !!D.subclasses[a] || nSub(a).localeCompare(nSub(b), lang())).map(k => opt(k, nSub(k) + (D.subclasses[k] ? ` ✦ ${t('complete')}` : ''), last.sub === k)).join('');
     sel.disabled = !c;
   };
   $('#o-cls').onchange = fillSubs; fillSubs();
@@ -218,12 +223,12 @@ function featureData(f) {
   let name = '', desc = '', kind = 'feat';
   if (f.k === 'tr') { name = nTrait(f.id); desc = OV.traits[f.id]?.d || D.traits[f.id]?.d; kind = 'trait'; }
   else if (f.k === 'feat') { name = `${nFeatName(f.id)}${f.list && f.id === 'magic-initiate' ? ` (${className(f.list)})` : ''} — ${t(f.src === 'class' || f.src === 'sub' ? 'featClass' : 'featOrigin')}`; desc = D.feats[f.id]?.d; kind = 'featx'; }
-  else if (f.k === 'sub') { name = nSub(f.id); desc = t('subNotSrd'); kind = 'bg'; }
+  else if (f.k === 'sub') { name = nSub(f.id); desc = subText(f.id, lang()); kind = 'bg'; }
   else { name = nFeat(f.id); desc = OV.features[f.id]?.d || D.features[f.id]?.d; }
   if ((f.id === 'draconic-ancestry' || f.id === 'elven-lineage' || f.id === 'gnomish-lineage' || f.id === 'giant-ancestry' || f.id === 'fiendish-legacy') && ch.subsp) name += ` — ${fullRace(ch).replace(/^[^(]*\(|\)$/g, '')}`;
   if (f.picks?.length) name += `: ${f.picks.map(nPick).join(', ')}`;
   const tk = `${kind}:${f.id}`, cached = cachedTr(kind, f.id);
-  const tr = kind !== 'bg' && !!desc && !cached && !(lang() === 'en' || (lang() === 'fr' && OV.features?.[f.id]?.d));
+  const tr = kind !== 'bg' && !!desc && !cached && !(OV.traits[f.id]?.own || OV.features[f.id]?.own) && !(lang() === 'en' || (lang() === 'fr' && OV.features?.[f.id]?.d));
   return { n: name, d: cached || desc || '', tk, tr };
 }
 const featList = () => ch.edit?.feats || dv.features.map(featureData);
@@ -315,7 +320,7 @@ function render() {
 function atkNotes() {
   const out = [], L = D.classes[ch.cls].levels[ch.level - 1];
   if (ch.cls === 'rogue') out.push(`${t('sneak')}: ${L.cs.sneak_attack.dice_count}d${L.cs.sneak_attack.dice_value}`);
-  const nAtk = ch.cls === 'fighter' ? (ch.level >= 20 ? 4 : ch.level >= 11 ? 3 : ch.level >= 5 ? 2 : 1) : (['barbarian', 'monk', 'paladin', 'ranger'].includes(ch.cls) && ch.level >= 5 ? 2 : 1);
+  const nAtk = ch.cls === 'fighter' ? (ch.level >= 20 ? 4 : ch.level >= 11 ? 3 : ch.level >= 5 ? 2 : 1) : (['barbarian', 'monk', 'paladin', 'ranger', 'blood-hunter'].includes(ch.cls) && ch.level >= 5 ? 2 : 1);
   if (nAtk > 1) out.push(`${nAtk} ${t('attacksN')}`);
   if (dv.spell && !dv.spell.racialOnly) out.push(`${t('spellDC')} ${dv.spell.dc} · ${t('spellAtk')} ${sgn(dv.spell.atk)}`);
   return out.join('\n');
