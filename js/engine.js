@@ -2,6 +2,8 @@
 export const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const SKILLS = ['acrobatics', 'animal-handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight-of-hand', 'stealth', 'survival'];
 export const SPECIES = ['dragonborn', 'dwarf', 'elf', 'gnome', 'goliath', 'halfling', 'human', 'orc', 'tiefling'];
+// Classes outside the free rules (see extra-data.js)
+export const EXTRA_CLASSES = ['artificer', 'blood-hunter'];
 export const CLASSES = ['barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'];
 export const ALIGNS = ['lg', 'ng', 'cg', 'ln', 'n', 'cn', 'le', 'ne', 'ce'];
 export const XP = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
@@ -34,10 +36,13 @@ const PRIORITY = {
   fighter: ['str', 'con', 'dex', 'wis', 'cha', 'int'], monk: ['dex', 'wis', 'con', 'str', 'int', 'cha'],
   paladin: ['str', 'cha', 'con', 'wis', 'dex', 'int'], ranger: ['dex', 'wis', 'con', 'str', 'int', 'cha'],
   rogue: ['dex', 'con', 'int', 'wis', 'cha', 'str'], sorcerer: ['cha', 'con', 'dex', 'wis', 'int', 'str'],
+  artificer: ['int', 'con', 'dex', 'wis', 'cha', 'str'], 'blood-hunter': ['dex', 'int', 'con', 'wis', 'str', 'cha'],
   warlock: ['cha', 'con', 'dex', 'wis', 'int', 'str'], wizard: ['int', 'con', 'dex', 'wis', 'cha', 'str'],
 };
 // Starting equipment, option A of each 2024 class (simplified where several choices exist).
 const KITS = {
+  artificer: [['dagger', 1], ['light-crossbow', 1], ['bolts', 20], ['thieves-tools', 1], ['tinkers-tools', 1], ['dungeoneer-pack', 1]],
+  'blood-hunter': [['rapier', 1], ['dagger', 2], ['light-crossbow', 1], ['bolts', 20], ['alchemists-supplies', 1], ['explorers-pack', 1]],
   barbarian: [['greataxe', 1], ['handaxe', 4], ['explorers-pack', 1]],
   bard: [['dagger', 2], ['lute', 1], ['entertainers-pack', 1]],
   cleric: [['mace', 1], ['amulet', 1], ['priests-pack', 1]],
@@ -56,7 +61,13 @@ const BODY = { // age [min,max], height cm, weight kg
   dragonborn: [15, 70, 180, 215, 100, 140], dwarf: [40, 250, 120, 150, 60, 90], elf: [100, 600, 150, 185, 45, 70], gnome: [40, 350, 90, 115, 18, 22],
   goliath: [16, 70, 215, 245, 130, 170], halfling: [20, 120, 85, 100, 18, 22], human: [17, 60, 155, 195, 50, 100], orc: [14, 60, 170, 210, 80, 130], tiefling: [18, 90, 155, 190, 50, 90],
 };
+const SIZE_BODY = { S: [16, 90, 90, 118, 18, 32], M: [18, 80, 158, 195, 55, 95], SM: [18, 80, 150, 190, 45, 90] };
 const NAME_PARTS = {
+  gith: [['Dak', 'Fer', 'Kar', 'Lae', 'Shr', 'Vaa', 'Zer', 'Xam', 'Quor', 'Muur'], ['zith', 'gath', 'esh', 'rak', 'thun', 'ik'], ['ith', 'ara', 'essa', 'uul', 'indra', 'eth'], ['', '', ''], ['', '', '']],
+  sea: [['Cor', 'Del', 'Mar', 'Nal', 'Ory', 'Pel', 'Sha', 'Tha', 'Uln', 'Vod'], ['os', 'an', 'rus', 'dun', 'ek', 'ir'], ['ath', 'ea', 'una', 'yn', 'issa', 'ola'], ['Ahl', 'Bry', 'Ondo', 'Rhe', 'Vuu', 'Sil'], ['orin', 'thys', 'mar', 'ada', 'enth']],
+  goblin: [['Dro', 'Fik', 'Gnar', 'Klik', 'Mok', 'Nez', 'Rik', 'Snag', 'Vex', 'Zib'], ['g', 'bo', 'ket', 'zit', 'nik', 'rat'], ['ka', 'si', 'na', 'zi', 'ta', 'bee'], ['', '', ''], ['', '', '']],
+  wild: [['Ak', 'Chi', 'Hara', 'Kee', 'Ouri', 'Quil', 'Rra', 'Saa', 'Tek', 'Zuu'], ['rik', 'tan', 'mau', 'kar', 'oth', 'li'], ['ra', 'ree', 'sha', 'mi', 'ya', 'nee'], ['', '', ''], ['', '', '']],
+  construct: [['Bolt', 'Cog', 'Forge', 'Gear', 'Iron', 'Ket', 'Rivet', 'Spar', 'Tin', 'Vox'], ['', 'er', 'ton', 'wick', 'ix'], ['', 'a', 'elle', 'wyn', 'ix'], ['', '', ''], ['', '', '']],
   dwarf: [['Bar', 'Dur', 'Gor', 'Thor', 'Bal', 'Kil', 'Run', 'Grim', 'Brom', 'Dag', 'Har', 'Vond'], ['in', 'ak', 'ur', 'grim', 'dek', 'rik', 'dor', 'nar'], ['ra', 'da', 'hild', 'wyn', 'ris', 'dis', 'gra', 'lin'], ['Brakk', 'Dolg', 'Hamm', 'Torv', 'Gund', 'Kraz', 'Orm', 'Steg'], ['ar', 'rund', 'ersk', 'ek', 'har', 'dun', 'mok']],
   elf: [['Ae', 'Ela', 'Fae', 'Gal', 'Ith', 'Lia', 'Myr', 'Syl', 'Tha', 'Vae', 'Eri', 'Cel'], ['riel', 'nor', 'lan', 'thas', 'dris', 'andor', 'ion'], ['lith', 'wyn', 'ra', 'nara', 'elle', 'ssa', 'thiel'], ['Ama', 'Ili', 'Nai', 'Sila', 'Tal', 'Yla', 'Xil', 'Gala'], ['kiir', 'thanil', 'stari', 'nodel', 'ranthi', 'valen']],
   halfling: [['Pip', 'Mer', 'Ros', 'Cal', 'Tob', 'Lil', 'Fen', 'Wil', 'Bel', 'Cor'], ['pin', 'ry', 'wick', 'do', 'ric', 'ble'], ['ie', 'la', 'bell', 'lo', 'nna', 'sy'], ['Tumble', 'Green', 'Tealeaf', 'Under', 'Brush', 'Good', 'High', 'Thorn'], ['hill', 'bottle', 'foot', 'barrel', 'gather', 'well', 'brook']],
@@ -92,10 +103,12 @@ export function generate(D, opts = {}) {
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   R = rng(seed);
   const level = Math.min(20, Math.max(1, +opts.level || 1));
-  const sp = SPECIES.includes(opts.race) ? opts.race : pick(SPECIES);
-  const cls = CLASSES.includes(opts.cls) ? opts.cls : pick(CLASSES);
+  // Random picks lean toward the options with complete rules, but anything can come up.
+  const xSpecies = Object.keys(D.species).filter(k => D.species[k].x && k !== 'custom'), xClasses = EXTRA_CLASSES.filter(k => D.classes[k]);
+  const sp = D.species[opts.race] ? opts.race : xSpecies.length && R() < 0.5 ? pick(xSpecies) : pick(SPECIES);
+  const cls = D.classes[opts.cls] ? opts.cls : xClasses.length && R() < 0.1 ? pick(xClasses) : pick(CLASSES);
   const subs = D.subList[cls];
-  const sub = subs.includes(opts.sub) ? opts.sub : pick(subs);
+  const sub = subs.includes(opts.sub) ? opts.sub : R() < 0.3 && subs.some(k => D.subclasses[k]) ? subs.find(k => D.subclasses[k]) : pick(subs);
   const bg = BACKGROUNDS[opts.bg] ? opts.bg : pick(Object.keys(BACKGROUNDS));
   const B = BACKGROUNDS[bg], C = D.classes[cls], L = C.levels[level - 1], SP = D.species[sp];
   const subsp = Object.keys(SP.subs).length ? pick(Object.keys(SP.subs)) : null;
@@ -119,7 +132,7 @@ export function generate(D, opts = {}) {
   ch.feats.push({ id: B.feat, src: 'bg', list: B.list });
   if (sp === 'human') ch.feats.push({ id: pick(ORIGIN_FEATS.filter(f => f !== B.feat)), src: 'species', list: pick(['cleric', 'druid', 'wizard']) });
   if (feats.some(f => /fighting-style$/.test(f))) {
-    const pref = cls === 'ranger' ? ['archery', 'two-weapon-fighting'] : cls === 'paladin' ? ['defense'] : ['defense', 'great-weapon-fighting'];
+    const pref = cls === 'ranger' ? ['archery', 'two-weapon-fighting'] : cls === 'paladin' ? ['defense'] : cls === 'blood-hunter' ? ['defense', 'archery'] : ['defense', 'great-weapon-fighting'];
     ch.feats.push({ id: pick(pref), src: 'class' });
   }
   if (sub === 'champion' && level >= 7) ch.feats.push({ id: pick(STYLE_FEATS.filter(f => !ch.feats.some(x => x.id === f) && f !== 'two-weapon-fighting')), src: 'sub' });
@@ -139,6 +152,8 @@ export function generate(D, opts = {}) {
   if (sp === 'elf') skills.add(pick(['insight', 'perception', 'survival'].filter(s => !skills.has(s)).concat(['perception'])));
   if (sp === 'human') for (const s of byScore(SKILLS.filter(s => !skills.has(s))).slice(0, 1)) skills.add(s);
   for (const f of ch.feats) if (f.id === 'skilled') for (const s of byScore(SKILLS.filter(s => !skills.has(s))).slice(0, 3)) skills.add(s);
+  for (const s of SP.sks || []) skills.add(s);
+  if (SP.sk) for (const s of byScore(SKILLS.filter(s => !skills.has(s))).slice(0, SP.sk)) skills.add(s);
   if (ch.picks.order === 'thaumaturge' || ch.picks.order === 'magician') { /* bonus to checks, handled in derive */ }
   ch.skills = [...skills];
   let expN = 0;
@@ -161,7 +176,7 @@ export function generate(D, opts = {}) {
 
   // equipment and armor
   ch.equip = KITS[cls].map(([i, q]) => ({ i, q }));
-  ch.armor = chooseArmor(D, ch);
+  ch.armor = SP.na && SP.na[1] === null ? null : chooseArmor(D, ch); // a shell leaves no room for armor
   ch.shield = !!SHIELD[cls] && !(cls === 'druid' && ch.picks.order !== 'warden' && R() < 0.3);
   ch.coins = { cp: ri(0, 40), sp: ri(0, 30), ep: 0, gp: B.gold + (level > 1 ? Math.floor(R() * level * level * 25) + level * 10 : ri(0, 10)), pp: level >= 11 ? ri(1, level) : 0 };
   ch.equip.push({ i: 'clothes', q: 1 });
@@ -175,9 +190,9 @@ export function generate(D, opts = {}) {
   if (cls === 'warlock') ch.picks.inv = chooseInvocations(D, ch, L.cs?.eldritch_invocations || 0);
 
   // appearance basics
-  const body = BODY[sp];
+  const body = SP.body || BODY[sp] || SIZE_BODY[SP.size] || BODY.human;
   ch.body = { age: ri(body[0], Math.round(body[0] + (body[1] - body[0]) * 0.6)), h: ri(body[2], body[3]), w: ri(body[4], body[5]), eyes: ri(0, 7), hair: ri(0, 7), skin: ri(0, 7) };
-  ch.name = makeName(sp, ch.gender);
+  ch.name = makeName(SP.nm || sp, ch.gender);
   ch.align = chooseAlign(cls);
   ch.xp = XP[level - 1];
   ch.portraitSeed = ri(1, 999999);
@@ -189,7 +204,7 @@ function chooseArmor(D, ch) {
   if (['barbarian', 'monk', 'sorcerer', 'wizard'].includes(cls)) return null;
   const heavyOk = cls === 'fighter' || cls === 'paladin' || (cls === 'cleric' && ch.picks.order === 'protector');
   if (heavyOk && ab.str >= 13) return level >= 9 && ab.str >= 15 ? 'plate-armor' : level >= 5 && ab.str >= 15 ? 'splint-armor' : 'chain-mail';
-  const medium = ['cleric', 'druid', 'fighter', 'paladin', 'ranger', 'barbarian'].includes(cls);
+  const medium = ['cleric', 'druid', 'fighter', 'paladin', 'ranger', 'barbarian', 'artificer', 'blood-hunter'].includes(cls);
   const light = (level >= 3 ? 12 : 11) + dex;
   if (medium) {
     const med = (level >= 6 ? 15 : level >= 3 ? 14 : 13) + Math.min(dex, 2);
@@ -252,6 +267,7 @@ function chooseSpells(D, ch) {
   for (const [l, ss] of (D.subSpells[sub] || [])) if (level >= l) always.push(...ss);
   if (sub === 'circle-of-the-land') for (const [l, ss] of D.landSpells[ch.picks.land]) if (level >= l) always.push(...ss);
   if (cls === 'ranger') always.push('hunters-mark');
+  if (cls === 'artificer') always.push('mending');
   if (cls === 'paladin' && level >= 2) always.push('divine-smite');
   if (cls === 'paladin' && level >= 5) always.push('find-steed');
   res.always = [...new Set(always)].filter(k => D.spells[k]);
@@ -335,6 +351,9 @@ export function derive(D, ch) {
   else if (ch.sub === 'draconic-sorcery' && lvl >= 3) ac = 10 + m.dex + m.cha;
   else { ac = 10 + m.dex; if (ch.cls === 'wizard' || ch.cls === 'sorcerer') acNote = 'mageArmorNote'; }
   if (ch.cls === 'warlock' && inv.includes('armor-of-shadows') && !A) ac = Math.max(ac, 13 + m.dex);
+  const SP = D.species[ch.race];
+  if (SP.na) { const n = SP.na[0] + (SP.na[1] ? m[SP.na[1]] : 0); if (n > ac) { ac = n; acNote = ''; } }
+  if (SP.acb) ac += SP.acb;
   if (ch.shield && ch.cls !== 'monk') ac += 2;
   if (A && hasFeat('defense')) ac += 1;
   d.ac = ac; d.acNote = acNote;
